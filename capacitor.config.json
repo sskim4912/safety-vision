@@ -1,0 +1,6 @@
+{
+  "appId": "com.aorus.safetyvision",
+  "appName": "안전판독",
+  "webDir": "www",
+  "ios": { "backgroundColor": "#0c0d0f", "contentInset": "never" }
+}
