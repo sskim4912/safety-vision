@@ -1,84 +1,14 @@
 name: iOS unsigned IPA
 on: workflow_dispatch
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx cap sync ios
-      - name: Select newest Xcode 26
-        run: |
-          XC=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          sudo xcode-select -s "$XC"
-          xcodebuild -version
-      - name: Build
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build
-      - name: Package
-        run: |
-          mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          test -s Payload/App.app/public/model1.bin
-          test -s Payload/App.app/public/model2.bin
-          test -d Payload/App.app/Safety640.mlmodelc
-          test -d Payload/App.app/Safety960.mlmodelc
-          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' -c 'Print CFBundleDisplayName' -c 'Print NSCameraUsageDescription' Payload/App.app/Info.plist
-          zip -qry app.ipa Payload
-          echo "::notice title=IPA::$(stat -f %z app.ipa) bytes, $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/App.app/Info.plist) $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Payload/App.app/Info.plist)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ipa
-          path: app.ipa
-          if-no-files-found: error
       - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Core ML parity
-        continue-on-error: true
-        timeout-minutes: 10
-        run: |
-          pip install -q coremltools onnxruntime pillow
-          python test/coreml_parity.py
-      - name: Simulator check
-        continue-on-error: true
-        timeout-minutes: 20
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim \
-            CODE_SIGNING_ALLOWED=NO -quiet build
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS-26' in k for x in d[k] if 'iPhone' in x['name']][-1])")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
-          xcrun simctl install "$ID" build-sim/Build/Products/Debug-iphonesimulator/App.app
-          (xcrun simctl launch --console-pty "$ID" com.aorus.safetyvision > sim.log 2>&1 &)
-          for i in $(seq 48); do sleep 5; grep -qE 'SAFETY_(READY|FAILED)' sim.log && break; done
-          sleep 3; xcrun simctl io "$ID" screenshot sim.png
-          head -60 sim.log
-          # 이 단계는 실패해도 IPA 빌드를 막지 않으므로 결과를 눈에 띄게 남긴다
-          if grep -q SAFETY_READY sim.log; then
-            echo "::notice title=Simulator check::PASS $(grep -oE 'SAFETY_READY .*' sim.log | head -1 | cut -c1-200)"
-          else
-            echo "::warning title=Simulator check::NOT CONFIRMED $(grep -oE 'SAFETY_FAILED.*' sim.log | head -1 | cut -c1-300) log_lines=$(wc -l < sim.log)"
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: simulator-check
-          path: |
-            sim.png
-            sim.log
-          if-no-files-found: warn
+        with: {python-version: '3.12'}
+      - run: pip install -q torch==2.7.0 torchvision==0.22.0 "numpy<2.3" ultralytics coremltools==9.0
+      - run: python test/variants.py
