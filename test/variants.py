@@ -9,7 +9,7 @@ def net():
         if hasattr(l, "end2end"): l.end2end = False
     return m
 F16, F32 = ct.precision.FLOAT16, ct.precision.FLOAT32
-skip = lambda *k: ct.transforms.FP16ComputePrecision(op_selector=lambda op: op.op_type not in k)
+skip = lambda *k: ct.transform.FP16ComputePrecision(op_selector=lambda op: op.op_type not in k)
 for s in (960, 640):
     im = Image.open("bus.jpg").convert("RGB").resize((s, s)); x = torch.from_numpy((np.asarray(im).transpose(2, 0, 1)[None] / 255).astype("f4"))
     m = net()
