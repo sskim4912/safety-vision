@@ -1,6 +1,6 @@
 {
   "name": "safety-vision",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "건설 현장 안전 판독 시험 앱 (iOS)",
   "scripts": {

@@ -14,6 +14,8 @@
   <details><summary>판독 설정</summary>
    <div class="set"><label for="conf">표시 기준 <b id="cv"></b></label><input id="conf" type="range" min="20" max="90" step="5"></div>
    <div class="set"><label for="size" style="flex:none">입력 크기</label><select id="size"><option value="640">640 (빠름)</option><option value="960">960 (작은 물체에 유리)</option></select></div>
+   <div class="set"><label for="mode" style="flex:none">판독 방식</label><select id="mode"><option value="auto">자동 (권장)</option><option value="ane">Neural Engine 우선</option><option value="gpu">GPU 우선</option><option value="web">웹 방식 (비교용)</option></select></div>
+   <button id="bench" style="width:100%">칩별 속도 비교</button><div id="bo" role="status" style="margin:8px 0"></div>
    <label class="set"><input type="checkbox" id="auto">위험을 찾으면 자동으로 기록 (같은 경고는 10초에 한 번)</label></details>
   <p class="note"><b>시험용입니다.</b> 경고가 없어도 안전하다는 뜻이 아닙니다. 이동하면서 화면을 보지 마세요.</p></div></section>
 <section id="p-check" hidden><div class="pad"><h1>점검표</h1><p id="cs"></p><input type="search" id="q" placeholder="항목 이름 찾기" aria-label="항목 이름 찾기"><div class="chips" id="flt" style="margin-top:10px"></div><div id="groups"></div><h2>판독할 수 없는 것</h2><p class="note" id="un"></p></div></section>

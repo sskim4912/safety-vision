@@ -2,7 +2,7 @@ import{N,BAD,OPP,RULE,WEAK,UNTRAINED,COND,NAME,GROUPS}from'./classes.js';
 import*as E from'./engine.js';import*as M from'./metrics.js';import*as DB from'./store.js';
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e},pct=v=>v==null?'–':Math.round(v*100)+'%';
 const IDS=Object.fromEntries(N.map((n,i)=>[n[0],i])),COL={bad:'#ff3b30',warn:'#ffd21f',ok:'#7fd0ff'};
-let pref={conf:50,size:'640',auto:false};try{Object.assign(pref,JSON.parse(localStorage.pref||'{}'))}catch{}
+let pref={conf:50,size:'640',auto:false,mode:'auto'};try{Object.assign(pref,JSON.parse(localStorage.pref||'{}'))}catch{}
 const keep=()=>{try{localStorage.pref=JSON.stringify(pref)}catch{}};
 let recs=[],cur=null,target=null,win=[],stream=null,run=0,busy=false,ready=false,hist=[],autoAt={};
 const video=document.createElement('video');video.playsInline=true;video.muted=true;
@@ -37,9 +37,9 @@ $('tx').onclick=()=>{setTarget(null);go('check')};
 
 async function analyze(src,size,kind){const t=performance.now(),{R,M:m}=await E.infer(src,size),ms=performance.now()-t;cur={raw:src,R,M:m,size,ms,kind,...E.judge(R,T())};if(target){win.push(seen(target));if(win.length>30)win.shift()}return cur}
 async function loop(id){while(id===run&&stream){if(video.readyState>=2&&!busy){busy=true;try{await analyze(grab(video),+pref.size,'live');if(id!==run)break;
-    hist.push(cur.A.map(a=>a[1]));if(hist.length>3)hist.shift();const S=cur.A.filter(a=>hist.filter(h=>h.includes(a[1])).length>=2);render(S);$('perf').textContent=`${E.ep} 판독, 한 장에 ${(cur.ms/1000).toFixed(2)}초 (초당 ${(1000/cur.ms).toFixed(1)}장)`;
+    hist.push(cur.A.map(a=>a[1]));if(hist.length>3)hist.shift();const S=cur.A.filter(a=>hist.filter(h=>h.includes(a[1])).length>=2);render(S);$('perf').textContent=`${E.ep} 판독, 한 장에 ${(cur.ms/1000).toFixed(2)}초 (초당 ${(1000/cur.ms).toFixed(1)}장), 모델만 ${Math.round(E.inner)}ms`;
     const now=Date.now(),b=S.find(a=>a[0]==='bad'&&!(now-autoAt[a[1]]<1e4));if(pref.auto&&!target&&b){autoAt[b[1]]=now;await save({auto:true});toast('자동 기록: '+b[1])}}
-   catch(e){toast('판독 오류: '+e.message);stop()}finally{busy=false}}await new Promise(r=>setTimeout(r,E.ep==='CPU'?300:30))}}
+   catch(e){toast('판독 오류: '+e.message);stop()}finally{busy=false}}await new Promise(r=>setTimeout(r,E.ep==='웹 CPU'?300:E.mode==='web'?30:0))}}
 function stop(){run++;stream?.getTracks().forEach(t=>t.stop());stream=null;$('live').hidden=true;$('cam').textContent='카메라 시작'}
 $('cam').onclick=async()=>{if(stream)return stop();try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});video.srcObject=stream;await video.play();hist=[];win=[];$('live').hidden=false;$('cam').textContent='카메라 멈춤';loop(++run)}catch(e){stop();toast(e.name==='NotFoundError'?'카메라를 찾지 못했습니다.':'설정 > 안전판독에서 카메라를 허용해 주세요.')}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
@@ -47,6 +47,14 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  try{const im=new Image;im.src=url;await im.decode();const s=Math.min(1,1920/Math.max(im.naturalWidth,im.naturalHeight)),c=el('canvas',{width:Math.round(im.naturalWidth*s),height:Math.round(im.naturalHeight*s)});c.getContext('2d').drawImage(im,0,0,c.width,c.height);win=[];await analyze(c,960,'photo');render();$('perf').textContent=`${E.ep} 판독, 입력 960, ${(cur.ms/1000).toFixed(1)}초`}catch(x){toast('사진을 판독하지 못했습니다: '+x.message)}finally{URL.revokeObjectURL(url);busy=false}};
 $('conf').value=pref.conf;$('size').value=pref.size;$('auto').checked=pref.auto;$('cv').textContent=pref.conf+'%';
 $('conf').oninput=()=>{pref.conf=+$('conf').value;$('cv').textContent=pref.conf+'%';keep();if(cur){Object.assign(cur,E.judge(cur.R,T()));render()}};$('size').onchange=()=>{pref.size=$('size').value;keep()};$('auto').onchange=()=>{pref.auto=$('auto').checked;keep()};
+
+/* 판독 방식과 속도 비교 */
+$('mode').value=pref.mode;$('mode').disabled=!E.hasNative;if(!E.hasNative)$('mode').value='web';$('bench').hidden=!E.hasNative;
+const engineText=()=>E.mode==='web'?E.ep==='웹 GPU'?'웹 방식으로 GPU를 씁니다. Core ML보다 느릴 수 있습니다.':'하드웨어 가속 없이 CPU로 판독해 느립니다.':`하드웨어 가속 사용 중: ${E.ep} 연산`;
+$('mode').onchange=async()=>{stop();$('mode').disabled=$('cam').disabled=true;toast('판독 방식을 바꾸고 있습니다.');while(busy)await new Promise(r=>setTimeout(r,30));busy=true;try{await E.setMode($('mode').value);pref.mode=E.mode;$('mode').value=E.mode;keep();$('perf').textContent=engineText()}catch(e){toast('바꾸지 못했습니다: '+e.message)}finally{busy=false;$('mode').disabled=$('cam').disabled=false}};
+$('bench').onclick=async()=>{stop();while(busy)await new Promise(r=>setTimeout(r,30));busy=true;$('bench').disabled=$('cam').disabled=true;const rows=[];
+ try{for(const size of[640,960])for(const[u,t]of[['ane','Neural Engine'],['gpu','GPU'],['cpu','CPU']]){$('bo').textContent=`재는 중: ${t} ${size}`;try{const r=await E.benchmark(size,u);rows.push([`${t} ${size}`,r.ms.toFixed(1)+'ms',r.who])}catch(e){rows.push([`${t} ${size}`,'실패',e.message])}}
+  $('bo').replaceChildren(tbl(['방식','한 장','주로 맡은 칩'],rows),el('p',{className:'note',textContent:'모델 계산만 잰 30번의 중간값입니다. 카메라와 화면 표시 시간은 빠져 있습니다.'}))}finally{busy=false;$('bench').disabled=$('cam').disabled=false}};
 
 /* 기록 */
 const jpg=c=>new Promise((r,j)=>c.toBlob(b=>b?b.arrayBuffer().then(r,j):j(Error('사진을 만들지 못했습니다')),'image/jpeg',.88));
@@ -135,4 +143,4 @@ $('exp').onclick=async()=>{$('exp').disabled=true;toast('묶고 있습니다.');
 
 /* 시작 */
 go('cam');DB.all().then(r=>recs=r).catch(e=>toast('기록을 불러오지 못했습니다: '+e.message));
-E.boot(v=>{$('bar').value=v}).then(()=>{console.info('SAFETY_READY '+E.ep);ready=true;$('st').textContent='준비됐습니다.';$('bar').hidden=true;$('cam').disabled=false;$('pick').classList.remove('off');$('perf').textContent=E.ep==='GPU'?'아이폰 GPU로 판독합니다.':'GPU를 쓸 수 없어 느립니다. 사진 판독을 권합니다.'}).catch(e=>{console.error('SAFETY_FAILED '+e.message);$('st').textContent='시작하지 못했습니다: '+e.message+' 앱을 완전히 닫았다가 다시 열어 주세요.';$('bar').hidden=true});
+E.setMode(E.hasNative?pref.mode:'web',v=>{$('bar').value=v}).then(()=>{console.info('SAFETY_READY '+E.mode+' '+E.ep);$('mode').value=E.mode;ready=true;$('st').textContent='준비됐습니다.';$('bar').hidden=true;$('cam').disabled=false;$('pick').classList.remove('off');$('perf').textContent=engineText()}).catch(e=>{console.error('SAFETY_FAILED '+e.message);$('st').textContent='시작하지 못했습니다: '+e.message+' 앱을 완전히 닫았다가 다시 열어 주세요.';$('bar').hidden=true});

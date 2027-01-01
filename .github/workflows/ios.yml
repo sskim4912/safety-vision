@@ -34,6 +34,8 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           test -s Payload/App.app/public/model1.bin
           test -s Payload/App.app/public/model2.bin
+          test -d Payload/App.app/Safety640.mlmodelc
+          test -d Payload/App.app/Safety960.mlmodelc
           /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' -c 'Print CFBundleDisplayName' -c 'Print NSCameraUsageDescription' Payload/App.app/Info.plist
           zip -qry app.ipa Payload
           echo "::notice title=IPA::$(stat -f %z app.ipa) bytes, $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/App.app/Info.plist) $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Payload/App.app/Info.plist)"
@@ -42,6 +44,15 @@ jobs:
           name: ipa
           path: app.ipa
           if-no-files-found: error
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Core ML parity
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          pip install -q coremltools onnxruntime pillow
+          python test/coreml_parity.py
       - name: Simulator check
         continue-on-error: true
         timeout-minutes: 20
@@ -58,7 +69,7 @@ jobs:
           head -60 sim.log
           # 이 단계는 실패해도 IPA 빌드를 막지 않으므로 결과를 눈에 띄게 남긴다
           if grep -q SAFETY_READY sim.log; then
-            echo "::notice title=Simulator check::PASS $(grep -oE 'SAFETY_READY [A-Z]+' sim.log | head -1)"
+            echo "::notice title=Simulator check::PASS $(grep -oE 'SAFETY_READY .*' sim.log | head -1 | cut -c1-200)"
           else
             echo "::warning title=Simulator check::NOT CONFIRMED $(grep -oE 'SAFETY_FAILED.*' sim.log | head -1 | cut -c1-300) log_lines=$(wc -l < sim.log)"
             exit 1
