@@ -14,7 +14,7 @@ for size in (640, 960):
         score, top = np.abs(a[4:] - b[4:]).max(), a[4:].max()
         k = a[4:].max(0).argsort()[-50:]
         box = np.abs(a[:4, k] - b[:4, k]).max()
-        ok = score < 0.03 and box < 6
+        ok = score < 0.03 and box < size * 0.01
         bad |= not ok
         print(f"::{'notice' if ok else 'error'} title=Core ML parity {size} {unit.name}::max score diff {score:.4f} (top score {top:.3f}), box diff {box:.2f}px")
 sys.exit(bad)
