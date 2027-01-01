@@ -36,7 +36,7 @@ jobs:
           test -s Payload/App.app/public/model2.bin
           /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' -c 'Print CFBundleDisplayName' -c 'Print NSCameraUsageDescription' Payload/App.app/Info.plist
           zip -qry app.ipa Payload
-          ls -la app.ipa
+          echo "::notice title=IPA::$(stat -f %z app.ipa) bytes, $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/App.app/Info.plist) $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Payload/App.app/Info.plist)"
       - uses: actions/upload-artifact@v4
         with:
           name: ipa
@@ -55,8 +55,14 @@ jobs:
           (xcrun simctl launch --console-pty "$ID" com.aorus.safetyvision > sim.log 2>&1 &)
           for i in $(seq 48); do sleep 5; grep -qE 'SAFETY_(READY|FAILED)' sim.log && break; done
           sleep 3; xcrun simctl io "$ID" screenshot sim.png
-          cat sim.log | head -60
-          grep -q SAFETY_READY sim.log
+          head -60 sim.log
+          # 이 단계는 실패해도 IPA 빌드를 막지 않으므로 결과를 눈에 띄게 남긴다
+          if grep -q SAFETY_READY sim.log; then
+            echo "::notice title=Simulator check::PASS $(grep -oE 'SAFETY_READY [A-Z]+' sim.log | head -1)"
+          else
+            echo "::warning title=Simulator check::NOT CONFIRMED $(grep -oE 'SAFETY_FAILED.*' sim.log | head -1 | cut -c1-300) log_lines=$(wc -l < sim.log)"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

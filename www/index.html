@@ -1,136 +1,31 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>건설 안전 판독 시험</title>
-<meta name="claude:search" content="건설 현장 사진이나 카메라 영상에서 작업발판, 안전난간, 신호수, 소화기, 중장비 등 72종을 찾아 위험을 표시하는 휴대폰용 시험 앱. 라이브 카메라와 사진 선택을 지원하고 판독은 기기 안에서 처리한다. 검은 화면에 파란 버튼, 빨강과 노랑 경고.">
-<style>
-:root{color-scheme:dark;--bg:#0c0d0f;--ink:#f6f7f8;--mute:#b3b8bf;--blue:#1f5bff;--red:#ff3b30;--amber:#ffd21f;--ok:#7fd0ff}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
-button,label.btn{font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;min-height:52px;border:0;border-radius:14px;padding:0 18px;color:#fff;background:#2a2d33;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}
-button.main{background:var(--blue)}button:disabled,label.off{opacity:.4;pointer-events:none}
-:focus-visible,label.btn:focus-within{outline:3px solid #fff;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body>
-<style>
-#view{position:relative;background:#000;min-height:52vh;display:grid;place-items:center}
-#out{display:block;max-width:100%;max-height:66vh}
-#hello{padding:28px 20px;max-width:520px}#hello h1{font-size:32px;line-height:1.1;margin:0 0 12px}#hello p{margin:0 0 10px;color:var(--mute)}
-#view{padding-top:env(safe-area-inset-top)}#live{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:3px 10px;border-radius:8px}
-#alert{position:absolute;left:12px;right:12px;bottom:12px;padding:12px 16px;border-radius:12px;font-weight:800;font-size:20px;line-height:1.25}
-.bad{background:var(--red);color:#fff}.warn{background:var(--amber);color:#111}
-[hidden]{display:none!important}
-</style>
-<main>
-<div id="view"><canvas id="out" hidden></canvas>
-<div id="hello"><h1>건설 안전 판독 시험</h1><p>카메라로 비추거나 사진을 고르면 위험한 상태를 찾아 표시합니다. 사진과 영상은 이 기기 안에서만 처리합니다.</p><p id="st" role="status">모델을 준비하고 있습니다.</p><progress id="bar" max="1" value="0" style="width:100%"></progress></div>
-<span id="live" hidden>실시간</span><div id="alert" role="status" hidden></div></div>
-<style>
-.ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px;max-width:680px;margin:auto}
-.info{padding:4px 16px calc(32px + env(safe-area-inset-bottom));max-width:680px;margin:auto}.info h2{font-size:18px;margin:18px 0 6px}
-#list{list-style:none;margin:0;padding:0}#list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #2a2d33}
-#list b{font-weight:600}#list span{color:var(--mute);flex:none}#msg{color:var(--amber);margin:6px 0}
-.set{display:flex;align-items:center;gap:12px;margin:10px 0}.set input{flex:1;height:44px;accent-color:var(--blue)}small,.note{font-size:14px;color:var(--mute)}
-input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
-</style>
-<div class="ctl"><button id="cam" class="main" disabled>카메라 시작</button><label class="btn off" id="pick">사진 선택·촬영<input id="file" type="file" accept="image/*"></label><button id="save" disabled style="grid-column:1/-1">이 장면 저장 (2차 학습용)</button></div>
-<div class="info"><p id="msg" role="status"></p>
-<h2>찾은 것</h2><ul id="list"><li><span>아직 없습니다.</span></li></ul>
-<div class="set"><label for="conf">표시 기준 <b id="cv">50%</b></label><input id="conf" type="range" min="20" max="90" step="5" value="50"></div>
-<p class="note">기준을 낮추면 더 많이 찾지만 잘못 찾는 것도 늘어납니다.</p>
-<p class="note"><b>시험용입니다.</b> 경고가 없어도 안전하다는 뜻이 아닙니다. 안전모와 안전벨트는 판독하지 못합니다. 이동하면서 화면을 보지 마세요.</p>
-<p class="note" id="perf"></p></div>
-</main>
-<script type="module">
-import{registerPlugin}from"./capacitor-core.js";
-const N=[["WO-01","작업자"],["WO-02","신호수"],["WO-03","사다리"],["WO-04","안전난간 설치 이동식 비계"],["WO-05","안전난간 미설치 이동식 비계"],["WO-06","레미콘"],["WO-07","굴삭기"],["WO-08","전도방지대 설치 이동식 크레인"],["WO-09","과상승방지봉 미설치 고소작업대"],["WO-10","과상승방지봉 설치 고소작업대"],["WO-11","말비계"],["WO-12","전도방지대 설치 펌프카"],["WO-13","전도방지대 미설치 펌프카"],["WO-14","지게차"],["WO-15","덤프트럭"],["WO-16","항타기"],["WO-17","롤러"],["WO-18","타워크레인"],["WO-19","전도방지대 설치 사다리차"],["WO-20","전도방지대 설치 오거크레인"],["WO-21","전도방지대 미설치 오거크레인"],["WO-22","화물트럭"],["WO-23","용접면을 쓴 작업자"],["SO-01","개구부 안전난간"],["SO-02","안전난간 설치 단부"],["SO-03","정상 작업발판"],["SO-04","비정상 작업발판"],["SO-05","해치 닫힌 개폐형 발판"],["SO-06","해치 열린 개폐형 발판"],["SO-07","개구부 덮개"],["SO-08","수직방지망"],["SO-09","낙하물방지망"],["SO-11","출입구 방호선반"],["SO-12","거푸집"],["SO-13","쐐기목 미설치 동바리 받침판"],["SO-14","안전난간 미설치 단부"],["SO-15","쐐기목 미설치 버팀대"],["SO-16","쐐기목 설치 버팀대"],["SO-17","쐐기목 설치 동바리 받침판"],["SO-18","낙하물방지망 설치 미흡"],["SO-19","개구부 덮개 미흡"],["SO-20","불티비산방지막"],["SO-21","우레탄 폼건"],["SO-22","에어 스프레이건"],["SO-23","산소절단기"],["SO-24","용접기"],["SO-25","원형톱"],["SO-26","공구박스"],["SO-27","롤러 브러쉬"],["SO-28","불꽃 발생 원형톱"],["SO-30","페인트 통"],["SO-32","단열재"],["SO-33","관"],["SO-34","벽돌"],["SO-35","PE 안전 펜스"],["SO-36","고체 연료"],["SO-37","철제 인양박스"],["SO-38","항공마대"],["SO-39","이동형 환풍기"],["SO-40","소화기"],["SO-41","라바콘"],["SO-42","유도봉"],["SO-43","방독면"],["SO-44","가스경보기"],["SO-45","타포린형 안전표지판"],["SO-46","위험테이프"],["SO-47","벤딩형 가림막 펜스"],["DO-01","위험물 저장소"],["DO-02","수직방지망 불량 갱폼"],["DO-03","개구부"],["DO-04","출입구"],["DO-06","방수 페인트"]];
-const $=i=>document.getElementById(i),out=$('out'),cx=out.getContext('2d');
-const PAIR=[['SO-03','SO-04'],['SO-05','SO-06'],['SO-07','SO-19'],['SO-02','SO-14'],['SO-17','SO-13'],['SO-16','SO-15'],['SO-09','SO-18'],['SO-08','DO-02'],['WO-10','WO-09'],['WO-04','WO-05'],['WO-12','WO-13'],['WO-20','WO-21']];
-const BAD={'SO-04':'작업발판이 빠졌거나 불량','SO-06':'발판 해치 열림','SO-19':'개구부 덮개 불량','DO-03':'개구부 발견','SO-14':'단부에 안전난간 없음','SO-13':'동바리 쐐기목 없음','SO-15':'버팀대 쐐기목 없음','SO-18':'낙하물방지망 불량','DO-02':'수직방지망 불량','WO-09':'고소작업대 과상승방지봉 없음','WO-05':'이동식 비계 안전난간 없음','WO-13':'펌프카 전도방지대 없음','WO-21':'오거크레인 전도방지대 없음'};
-const SIGNAL=['WO-06','WO-07','WO-08','WO-12','WO-13','WO-14','WO-15','WO-19','WO-20','WO-21'],FIRE=['WO-23','SO-23','SO-24','SO-25','SO-28','SO-36','DO-01'];
-const opp={};for(const[a,b]of PAIR){opp[a]=b;opp[b]=a}
-const nm=Object.fromEntries(N);
-let ort,sess,ep='',stream=null,run=0,raw=null,last=[],hist=[],dl=null,busy=false;
-const video=document.createElement('video');video.playsInline=true;video.muted=true;
-const pre=document.createElement('canvas'),pc=pre.getContext('2d',{willReadFrequently:true});
-const say=t=>$('msg').textContent=t||'';
-
-async function get(){
- const TOTAL=40949306;
- const buf=new Uint8Array(TOTAL);let n=0;
- for(const f of['model1.bin','model2.bin']){const r=await fetch(f);if(!r.ok)throw Error('모델 불러오기 실패 '+r.status);
-  const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;buf.set(value,n);n+=value.length;$('bar').value=n/TOTAL;$('st').textContent=`모델을 불러오고 있습니다. ${(n/1e6).toFixed(0)} / ${(TOTAL/1e6).toFixed(0)}MB`}}
- if(n!==TOTAL)throw Error('모델 파일이 완전하지 않습니다');
- return buf}
-async function boot(){
- try{
-  ort=await import('./ort.webgpu.min.js');ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths={mjs:new URL('./ort-wasm-simd-threaded.asyncify.js',document.baseURI).href,wasm:new URL('./ort-wasm-simd-threaded.asyncify.wasm',document.baseURI).href};
-  const b=await get();$('st').textContent='모델을 시작하고 있습니다. 처음에는 조금 걸립니다.';$('bar').removeAttribute('value');
-  let gpu=false;try{const a=navigator.gpu&&await navigator.gpu.requestAdapter();gpu=!!a&&a.features.has('shader-f16')}catch{}
-  if(gpu)try{sess=await ort.InferenceSession.create(b,{executionProviders:['webgpu']});await infer(blank(),640);ep='GPU'}catch(e){console.warn(e);sess=null}
-  if(!sess){sess=await ort.InferenceSession.create(b,{executionProviders:['wasm']});await infer(blank(),640);ep='CPU'}
-  $('st').textContent='준비됐습니다. 아래 버튼을 누르세요.';$('bar').hidden=true;console.info('SAFETY_READY '+ep);$('cam').disabled=false;$('pick').classList.remove('off');
-  $('perf').textContent=ep==='GPU'?'기기 GPU로 판독합니다.':'이 기기에서는 GPU를 쓸 수 없어 느립니다. 사진 판독을 권합니다.';
- }catch(e){console.error('SAFETY_FAILED '+e.message);$('st').textContent='시작하지 못했습니다: '+e.message+' 앱을 완전히 닫았다가 다시 열어 주세요.';$('bar').hidden=true}}
-const blank=()=>{const c=document.createElement('canvas');c.width=640;c.height=384;return c};
-
-async function infer(src,size){
- const W=src.videoWidth||src.width,H=src.videoHeight||src.height,s=size/Math.max(W,H),w=Math.round(W*s),h=Math.round(H*s),iw=Math.ceil(w/32)*32,ih=Math.ceil(h/32)*32;
- if(pre.width!==iw||pre.height!==ih){pre.width=iw;pre.height=ih}
- pc.fillStyle='rgb(114,114,114)';pc.fillRect(0,0,iw,ih);pc.imageSmoothingQuality='high';pc.drawImage(src,0,0,w,h);
- const d=pc.getImageData(0,0,iw,ih).data,n=iw*ih,x=new Float32Array(n*3);for(let i=0,j=0;i<n;i++,j+=4){x[i]=d[j]/255;x[i+n]=d[j+1]/255;x[i+2*n]=d[j+2]/255}
- const t=new ort.Tensor('float32',x,[1,3,ih,iw]),r=await sess.run({[sess.inputNames[0]]:t}),o=r[sess.outputNames[0]],y=await o.getData(),K=o.dims[2],C=o.dims[1]-4,B=[];
- for(let k=0;k<K;k++){let m=.2,ci=-1;for(let c=0;c<C;c++){const v=y[(4+c)*K+k];if(v>m){m=v;ci=c}}
-  if(ci>=0){const a=y[k],b=y[K+k],bw=y[2*K+k],bh=y[3*K+k];B.push({c:N[ci][0],p:m,b:[(a-bw/2)/s,(b-bh/2)/s,(a+bw/2)/s,(b+bh/2)/s]})}}
- t.dispose?.();o.dispose?.();B.sort((a,b)=>b.p-a.p);const R=[];for(const q of B)if(!R.some(r=>r.c===q.c&&iou(r.b,q.b)>.5))R.push(q);return R}
-const iou=(a,b)=>{const x=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])),y=Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])),i=x*y;return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i+1e-9)};
-
-function judge(R){
- const T=+$('conf').value/100,D=[];
- for(const r of R){if(r.p<T)continue;const o=R.find(q=>q.c===opp[r.c]&&q.p>=.25&&iou(q.b,r.b)>.5);
-  if(o&&o.p>r.p&&o.p>=T)continue;
-  D.push({...r,k:o?'warn':BAD[r.c]?'bad':'ok',t:o?nm[BAD[r.c]?r.c:o.c]+' 의심':nm[r.c],unsure:!!o})}
- const has=l=>D.some(d=>l.includes(d.c)),A=[];
- for(const d of D)if(d.k==='bad')A.push(['bad',BAD[d.c]]);else if(d.unsure)A.push(['warn',(BAD[d.c]||BAD[opp[d.c]])+' 의심, 직접 확인']);
- if(has(SIGNAL)&&!R.some(r=>r.c==='WO-02'&&r.p>.3))A.push(['warn','장비 작업: 신호수가 있는지 확인']);
- if(has(FIRE)&&!R.some(r=>r.c==='SO-40'&&r.p>.3))A.push(['warn','화기 작업: 소화기가 있는지 확인']);
- return{D,A:[...new Map(A.map(a=>[a[1],a])).values()]}}
-const COL={bad:'#ff3b30',warn:'#ffd21f',ok:'#7fd0ff'};
-function draw(src,D){
- const W=src.videoWidth||src.width,H=src.videoHeight||src.height;if(out.width!==W||out.height!==H){out.width=W;out.height=H}
- cx.drawImage(src,0,0,W,H);const u=Math.max(W,H)/640;cx.lineWidth=3*u;cx.font=`700 ${15*u}px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif`;cx.textBaseline='middle';
- for(const d of[...D].sort((a,b)=>(a.k!=='ok')-(b.k!=='ok'))){const[x,y,X,Y]=d.b,t=`${d.t} ${Math.round(d.p*100)}%`,w=cx.measureText(t).width+12*u,h=22*u;
-  cx.strokeStyle=cx.fillStyle=COL[d.k];cx.strokeRect(x,y,X-x,Y-y);const lx=Math.max(0,Math.min(x,W-w)),ly=y>h?y-h:Math.max(0,y);cx.fillRect(lx,ly,w,h);cx.fillStyle=d.k==='bad'?'#fff':'#111';cx.fillText(t,lx+6*u,ly+h/2)}
- out.hidden=false;$('hello').hidden=true}
-function show(D,A){
- const a=A.find(x=>x[0]==='bad')||A[0];$('alert').hidden=!a;if(a){$('alert').className=a[0];const t=(a[0]==='bad'?'위험: ':'확인: ')+a[1]+(A.length>1?` 외 ${A.length-1}건`:'');if($('alert').textContent!==t)$('alert').textContent=t}
- const L=$('list');L.textContent='';const add=(l,r,c)=>{const li=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=l;s.textContent=r;if(c)b.style.color=c;li.append(b,s);L.append(li)};
- for(const x of A)add(x[1],x[0]==='bad'?'위험':'확인',COL[x[0]]);for(const d of D)if(d.k==='ok')add(d.t,Math.round(d.p*100)+'%');if(!L.children.length)add('찾은 것이 없습니다.','')}
-
-function snap(src){raw=raw||document.createElement('canvas');raw.width=src.videoWidth||src.width;raw.height=src.videoHeight||src.height;raw.getContext('2d').drawImage(src,0,0,raw.width,raw.height);return raw}
-async function loop(id){
- while(id===run&&stream){const t=performance.now();if(video.readyState>=2&&!busy){busy=true;try{const f=snap(video);last=await infer(f,640);if(id!==run)break;const{D,A}=judge(last);
-   hist.push(A.map(a=>a[1]));if(hist.length>3)hist.shift();const S=A.filter(a=>hist.filter(h=>h.includes(a[1])).length>=2);draw(f,D);show(D,S);$('save').disabled=!dl;
-   const ms=performance.now()-t;$('perf').textContent=`${ep}로 판독, 한 장에 ${(ms/1000).toFixed(2)}초`}catch(e){say('판독 중 오류: '+e.message);stop()}finally{busy=false}}
-  await new Promise(r=>setTimeout(r,ep==='CPU'?300:30))}}
-function stop(){run++;stream?.getTracks().forEach(t=>t.stop());stream=null;$('live').hidden=true;$('cam').textContent='카메라 시작'}
-$('cam').onclick=async()=>{if(stream)return stop();say('');
- try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});video.srcObject=stream;await video.play();hist=[];$('live').hidden=false;$('cam').textContent='카메라 멈춤';loop(++run)}
- catch(e){stop();say(e.name==='NotFoundError'?'카메라를 찾지 못했습니다.':'카메라를 쓸 수 없습니다. 설정 > 안전판독에서 카메라를 허용하거나, 사진 선택·촬영을 이용하세요.')}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)stop()});
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stop();say('사진을 판독하고 있습니다.');
- while(busy)await new Promise(r=>setTimeout(r,50));busy=true;const url=URL.createObjectURL(f);
- try{const im=new Image();im.src=url;await im.decode();const s=Math.min(1,1920/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);snap(c);
-  const t=performance.now();last=await infer(raw,960);const{D,A}=judge(last);draw(raw,D);show(D,A);$('save').disabled=!dl;$('perf').textContent=`${ep}로 판독, ${((performance.now()-t)/1000).toFixed(1)}초`;say('')}
- catch(e){say('사진을 판독하지 못했습니다: '+e.message)}finally{URL.revokeObjectURL(url);busy=false}};
-$('conf').oninput=()=>{$('cv').textContent=$('conf').value+'%';if(!stream&&raw){const{D,A}=judge(last);draw(raw,D);show(D,A)}};
-$('save').onclick=async()=>{if(!raw||!dl)return;const c=document.createElement('canvas');c.width=raw.width;c.height=raw.height;c.getContext('2d').drawImage(raw,0,0);
- const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)),d=new Date(),z=n=>String(n).padStart(2,'0');
- try{await dl.save({filename:`scene_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`,data:b});say('표시가 없는 원본 장면을 내보냈습니다.')}catch{say('저장하지 않았습니다.')}};
-// 저장: 임시 파일로 쓴 뒤 아이폰 공유 창을 연다
-const Files=registerPlugin('Filesystem'),Share=registerPlugin('Share');
-dl={save:async({filename,data})=>{const b64=await new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.onerror=()=>j(f.error);f.readAsDataURL(data)});
- const{uri}=await Files.writeFile({path:filename,data:b64,directory:'CACHE'});
- try{await Share.share({files:[uri]})}finally{Files.deleteFile({path:filename,directory:'CACHE'}).catch(()=>{})}}};
-boot();
-</script></body></html>
+<title>안전판독</title><link rel="stylesheet" href="app.css"></head><body>
+<section id="p-cam">
+ <div id="view"><canvas id="out" hidden></canvas>
+  <div id="hello"><h1>안전판독 모델 평가</h1><p class="note">카메라나 사진으로 시험하고, 맞았는지 표시하면 성적이 계산됩니다. 사진과 기록은 이 아이폰에만 저장됩니다.</p><p id="st" role="status">모델을 준비하고 있습니다.</p><progress id="bar" max="1" value="0"></progress></div>
+  <span id="live" hidden>실시간</span><div id="alert" role="status" hidden></div></div>
+ <div id="target" hidden><div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><span class="note">시험 중인 항목</span><br><b id="tn"></b></div><button id="tx">시험 끝내기</button></div>
+  <div class="st" id="ts"></div><div class="meter"><i id="tm"></i><b id="tl"></b></div><p class="note" id="ti"></p><p class="note" id="tw"></p>
+  <p><b>지금 화면에 실제로 있나요?</b></p><div class="row"><button id="tyes" class="main" disabled>있음</button><button id="tno" disabled>없음</button></div></div>
+ <div class="pad"><div class="grid2"><button id="cam" class="main" disabled>카메라 시작</button><label class="btn off" id="pick">사진 선택·촬영<input id="file" type="file" accept="image/*"></label><button id="rec" disabled style="grid-column:1/-1">이 장면 기록하고 평가</button></div>
+  <p class="note" id="perf"></p><h2>찾은 것 <span id="cnt" class="note"></span></h2><ul class="list" id="list"></ul>
+  <details><summary>판독 설정</summary>
+   <div class="set"><label for="conf">표시 기준 <b id="cv"></b></label><input id="conf" type="range" min="20" max="90" step="5"></div>
+   <div class="set"><label for="size" style="flex:none">입력 크기</label><select id="size"><option value="640">640 (빠름)</option><option value="960">960 (작은 물체에 유리)</option></select></div>
+   <label class="set"><input type="checkbox" id="auto">위험을 찾으면 자동으로 기록 (같은 경고는 10초에 한 번)</label></details>
+  <p class="note"><b>시험용입니다.</b> 경고가 없어도 안전하다는 뜻이 아닙니다. 이동하면서 화면을 보지 마세요.</p></div></section>
+<section id="p-check" hidden><div class="pad"><h1>점검표</h1><p id="cs"></p><input type="search" id="q" placeholder="항목 이름 찾기" aria-label="항목 이름 찾기"><div class="chips" id="flt" style="margin-top:10px"></div><div id="groups"></div><h2>판독할 수 없는 것</h2><p class="note" id="un"></p></div></section>
+<section id="p-log" hidden><div class="pad"><h1>기록</h1><p id="ls" class="note"></p><div class="row"><button id="exp" class="main">전체 내보내기 (ZIP)</button><button id="wipe" class="red">모두 삭제</button></div><p class="note" style="margin-top:8px">앱을 지우면 기록도 사라집니다. 7일마다 다시 설치할 때는 앱을 지우지 말고 덮어쓰고, 그 전에 내보내 두세요.</p><div class="chips" id="lf"></div><ul class="list" id="recs"></ul><button id="more" hidden>더 보기</button></div></section>
+<section id="p-stat" hidden><div class="pad" id="stat"></div></section>
+<nav><button data-p="cam">판독</button><button data-p="check">점검표</button><button data-p="log">기록</button><button data-p="stat">성적</button></nav>
+<dialog id="dr" aria-label="장면 평가"><div class="bar"><button id="dx">닫기</button><b id="dt"></b><button id="dd" class="red">삭제</button></div><canvas id="shot"></canvas>
+ <div class="pad"><p class="note" id="dm"></p><h2>모델이 찾은 것이 맞나요?</h2><button id="allok">모두 맞음</button><ul class="list" id="dl"></ul>
+ <h2>놓친 것</h2><p class="note">사진에서 놓친 물체를 손가락으로 끌어 네모로 표시한 뒤 이름을 고르세요. 위치까지 표시하면 2차 학습에 쓸 수 있습니다.</p><div class="row"><button id="draw" aria-pressed="false">네모로 표시하기</button><button id="addno">이름만 추가</button></div><ul class="list" id="ml"></ul>
+ <h2>촬영 조건</h2><div class="chips" id="dc"></div><h2>메모</h2><textarea id="note" rows="2" aria-label="메모"></textarea>
+ <div class="grid2"><button id="sh1">표시된 사진 공유</button><button id="sh2">원본 사진 공유</button><button id="done" class="main" style="grid-column:1/-1">평가 완료</button></div></div></dialog>
+<dialog id="pk" class="small" aria-label="항목 고르기"><input type="search" id="pq" placeholder="항목 이름 찾기" aria-label="항목 이름 찾기"><ul class="list" id="pl" style="max-height:50vh;overflow:auto"></ul><button id="px" style="width:100%">취소</button></dialog>
+<dialog id="ask" class="small"><p id="am"></p><div class="row"><button id="an">취소</button><button id="ay" class="red">삭제</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script></body></html>

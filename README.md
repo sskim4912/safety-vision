@@ -7,6 +7,11 @@
 ## IPA 만들기
 Actions → **iOS unsigned IPA** → Run workflow → 브랜치 선택. 끝나면 `ipa` 아티팩트를 받아 압축을 풀고 `app.ipa`를 Sideloadly로 설치합니다.
 
+## 모델 평가
+- **점검표**: 72종과 경고 규칙 2개를 하나씩 시험. 지금 보이는지 표시하면 감지·놓침·오판으로 기록
+- **기록**: 장면별 맞음·틀림·놓침 표시, 촬영 조건, 메모, ZIP 내보내기
+- **성적**: 정밀도, 재현율, 정상·불량 혼동, 조건별·기준별 비교
+
 ## 구성
 - `www/` 앱 화면과 모델 (`model1.bin` + `model2.bin` = YOLO26 m ONNX, 16비트)
 - `ios/` Capacitor iOS 프로젝트
